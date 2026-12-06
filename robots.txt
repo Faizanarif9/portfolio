@@ -1,0 +1,5 @@
+# Faizan Arif — portfolio
+User-agent: *
+Allow: /
+
+Sitemap: https://faizanarif.in/sitemap.xml
