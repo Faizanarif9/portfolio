@@ -780,6 +780,7 @@ canvas[data-gl-sphere] { display: block; }
 /* Stacked project cards */
 .pr { background: var(--black); transform-origin: 50% 0; will-change: transform; }
 .pr-card { transition: filter .2s linear; filter: brightness(calc(1 - .45 * var(--dim, 0))); }
+.pr { position: sticky; top: 84px; }
 @media (min-width: 1200px) {
   .projects { gap: 24px; }
   .pr { position: sticky; top: 110px; height: min(580px, calc(100vh - 140px)); min-height: 0; }
@@ -859,3 +860,18 @@ canvas[data-gl-sphere] { display: block; }
 @media (max-width: 809px) {
   .footer-sphere { bottom: 245px; right: 0; width: 120px; height: 120px; opacity: .85; }
 }
+
+/* ---------- Touch screens ---------- */
+.touch-motion .pr-media img, .touch-motion .next-media img { transition: none; will-change: transform; transform: scale(1.14); }
+@keyframes fw-wave { 0%, 100% { transform: none; color: inherit; } 6% { transform: translateY(-.14em); color: var(--green); } 14% { transform: none; color: inherit; } }
+.footer-word.wave span { animation: fw-wave 5s var(--ease) calc(var(--i, 0) * .09s) infinite; }
+@media (hover: none) {
+  .btn, .send-btn, .social, .pr-media, .xp-card, .logo-card, .svc, .next-link, .flip, .as-tile { transition: transform .35s var(--ease), background .3s, color .3s; -webkit-tap-highlight-color: transparent; }
+  .btn:active, .send-btn:active, .social:active { transform: scale(.95); }
+  .pr-media:active, .xp-card:active, .logo-card:active, .svc:active, .next-link:active, .as-tile:active { transform: scale(.98); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pr { position: relative; top: auto !important; }
+  .footer-word.wave span { animation: none; }
+}
+.touch-motion .pr-media { filter: brightness(calc(1 - .45 * var(--dim, 0))); }

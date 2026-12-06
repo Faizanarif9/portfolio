@@ -230,12 +230,19 @@
   /* ---------- Stacked project cards (scale back as the next one covers) ---------- */
   var stackCards = Array.prototype.slice.call(document.querySelectorAll(".pr"));
   if (stackCards.length && !reduceMotion) {
-    var stack = function () {
+    /* Phones/tablets: each card sticks once its bottom reaches the screen bottom (cards are taller there),
+       then the next card slides over it. Desktop: cards stick near the top. */
+    var placeStack = function () {
       var wide = window.innerWidth >= 1200;
+      stackCards.forEach(function (card) {
+        card.style.top = wide ? "" : Math.min(84, window.innerHeight - card.offsetHeight - 16) + "px";
+      });
+    };
+    var stack = function () {
       for (var i = 0; i < stackCards.length; i++) {
         var card = stackCards[i], media = card.querySelector("[data-gl-frame]");
         var next = stackCards[i + 1];
-        if (!wide || !next) { card.style.transform = ""; card.style.setProperty("--dim", 0); if (media) { media.__clip = 1e6; media.__dim = 0; } continue; }
+        if (!next) { card.style.transform = ""; card.style.setProperty("--dim", 0); if (media) { media.__clip = 1e6; media.__dim = 0; } continue; }
         var r = card.getBoundingClientRect(), nr = next.getBoundingClientRect();
         var p = clamp((r.bottom - nr.top) / r.height, 0, 1);
         card.style.transform = p > 0 ? "scale(" + (1 - 0.08 * p).toFixed(4) + ")" : "";
@@ -244,8 +251,10 @@
       }
     };
     if (lenis) lenis.on("scroll", stack); else window.addEventListener("scroll", stack, { passive: true });
-    window.addEventListener("resize", stack);
-    stack();
+    window.addEventListener("scroll", stack, { passive: true });
+    window.addEventListener("resize", function () { placeStack(); stack(); });
+    window.addEventListener("load", function () { placeStack(); stack(); });
+    placeStack(); stack();
   }
 
   /* ---------- Dot cursor: grows on links, "View" over projects ---------- */
@@ -283,6 +292,35 @@
     document.addEventListener("pointerdown", function () { cur.classList.add("down"); });
     document.addEventListener("pointerup", function () { cur.classList.remove("down"); });
     document.documentElement.addEventListener("mouseleave", function () { cur.classList.remove("on"); });
+  }
+
+  /* ---------- Touch screens: image parallax + a slight skew that follows scroll speed ---------- */
+  if (!finePointer && !reduceMotion) {
+    var moving = Array.prototype.slice.call(document.querySelectorAll(".pr-media img, .next-media img"));
+    if (moving.length) {
+      html.classList.add("touch-motion");
+      var lastSY = window.scrollY, vel = 0, ticking = false;
+      var frame = function () {
+        ticking = false;
+        var sy = window.scrollY, vh = window.innerHeight;
+        vel += ((sy - lastSY) - vel) * 0.25; lastSY = sy;
+        var skew = clamp(vel * 0.06, -3, 3);
+        moving.forEach(function (im) {
+          var r = im.parentElement.getBoundingClientRect();
+          if (r.bottom < -100 || r.top > vh + 100) return;
+          var prog = clamp((r.top + r.height / 2) / vh, -0.2, 1.2) - 0.5;
+          im.style.transform = "translate3d(0," + (prog * -9).toFixed(2) + "%,0) scale(1.14) skewY(" + skew.toFixed(2) + "deg)";
+        });
+        if (Math.abs(vel) > 0.2) { ticking = true; requestAnimationFrame(frame); }
+      };
+      var kick = function () { if (!ticking) { ticking = true; requestAnimationFrame(frame); } };
+      window.addEventListener("scroll", kick, { passive: true });
+      kick();
+    }
+    document.querySelectorAll(".footer-word").forEach(function (w) {
+      Array.prototype.forEach.call(w.querySelectorAll("span"), function (l, i) { l.style.setProperty("--i", i); });
+      watch(w, function () { w.classList.add("wave"); }, 0.3);
+    });
   }
 
   /* ---------- Magnetic buttons ---------- */
