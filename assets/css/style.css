@@ -876,9 +876,3 @@ canvas[data-gl-sphere] { display: block; }
 }
 .touch-motion .pr-media { filter: brightness(calc(1 - .45 * var(--dim, 0))); }
 .form-status a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
-
-/* Hero portrait: larger, centred, standing on the bottom edge of the card (no gap).
-   The images are 2:3, so width = height × 2/3 and half the width = height / 3. */
-.flip { position: absolute; bottom: 0; height: 503px; width: 335px; left: calc(50% - 167.5px); margin: 0; transform-origin: 50% 100%; }
-@media (max-width: 1199px) { .flip { height: 464px; width: 309px; left: calc(50% - 154.5px); } }
-@media (max-width: 809px)  { .flip { height: 400px; width: 267px; left: calc(50% - 133.5px); } }
