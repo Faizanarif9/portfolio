@@ -389,15 +389,15 @@
     queue();
   });
 
-  /* ---------- Contact form (FormSubmit) ----------
-     Sends in the background (AJAX). If that fails for any reason other than the one-time
-     FormSubmit activation, it falls back to a normal form post so the message still arrives;
-     FormSubmit then sends the visitor back here with ?sent=1. */
+  /* ---------- Contact form ----------
+     Sends in the background (Web3Forms or FormSubmit, set in build.py). If the form service
+     is down or refuses the message, the visitor gets a ready-written email instead, so a
+     message is never lost and nobody lands on the service's error page. */
   var form = document.querySelector("[data-contact-form]");
   if (form) {
     var status = form.querySelector(".form-status"), sendBtn = form.querySelector(".send-btn");
     var label = sendBtn ? sendBtn.querySelector(".label") : null;
-    var MAIL = "Connect@Faizanarif.in";
+    var MAIL = form.getAttribute("data-mail") || "Connect@Faizanarif.in";
     var setState = function (text, cls, msg) {
       if (label) label.textContent = text;
       if (status) { status.className = "form-status " + (cls || ""); status.innerHTML = msg || ""; }
@@ -406,31 +406,31 @@
       setState("Sent!", "ok", "Thanks! Your message was sent. I’ll get back to you soon.");
       try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
     }
-    var nativeSubmit = function () { HTMLFormElement.prototype.submit.call(form); };
+    var mailtoFor = function () {
+      var v = function (n) { var el = form.querySelector("[name='" + n + "']"); return el ? el.value.trim() : ""; };
+      var body = v("message") + "\n\n— " + v("email") + (v("phone") ? " · " + v("phone") : "");
+      return "mailto:" + MAIL + "?subject=" + encodeURIComponent("Hello from faizanarif.in") + "&body=" + encodeURIComponent(body);
+    };
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       if (!form.reportValidity()) return;
       sendBtn.disabled = true; sendBtn.classList.add("is-loading"); setState("Sending", "", "");
       var done = function () { sendBtn.classList.remove("is-loading"); setTimeout(function () { sendBtn.disabled = false; if (label) label.textContent = "Send Message"; }, 2500); };
-      fetch(form.getAttribute("data-endpoint"), { method: "POST", headers: { "Accept": "application/json" }, body: new FormData(form) })
+      var ctrl = window.AbortController ? new AbortController() : null;
+      var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 15000);
+      fetch(form.getAttribute("data-endpoint"), { method: "POST", headers: { "Accept": "application/json" }, body: new FormData(form), signal: ctrl ? ctrl.signal : undefined })
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
         .then(function (res) {
-          var msg = String((res.j && res.j.message) || "");
-          if (res.ok && String(res.j.success) !== "false") {
-            setState("Sent!", "ok", "Thanks! I’ll get back to you soon."); form.reset(); done();
-          } else if (/activat/i.test(msg)) {
-            if (window.console) console.info("FormSubmit:", msg);
-            setState("Not sent", "err", "The form is being set up. Please email me at <a href=\"mailto:" + MAIL + "\">" + MAIL + "</a>.");
-            done();
-          } else {
-            throw new Error(msg || "Failed");
-          }
+          clearTimeout(timer);
+          var ok = res.ok && res.j && (res.j.success === true || res.j.success === "true");
+          if (!ok) throw new Error(String((res.j && res.j.message) || "Failed"));
+          setState("Sent!", "ok", "Thanks! I’ll get back to you soon."); form.reset(); done();
         })
-        .catch(function () {
-          /* background send failed: post the form normally instead */
-          setState("Sending", "", "");
-          try { nativeSubmit(); }
-          catch (e2) { setState("Not sent", "err", "Something went wrong. Please email me at <a href=\"mailto:" + MAIL + "\">" + MAIL + "</a>."); done(); }
+        .catch(function (err) {
+          clearTimeout(timer);
+          if (window.console) console.warn("Contact form:", err && err.message);
+          setState("Not sent", "err", "Couldn’t send just now. <a href=\"" + mailtoFor().replace(/"/g, "&quot;") + "\">Send it by email instead</a> — your message is already filled in.");
+          done();
         });
     });
   }
