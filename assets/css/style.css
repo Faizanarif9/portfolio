@@ -882,3 +882,6 @@ canvas[data-gl-sphere] { display: block; }
 .flip { position: absolute; bottom: 0; height: 503px; width: 335px; left: calc(50% - 167.5px); margin: 0; transform-origin: 50% 100%; }
 @media (max-width: 1199px) { .flip { height: 464px; width: 309px; left: calc(50% - 154.5px); } }
 @media (max-width: 809px)  { .flip { height: 400px; width: 267px; left: calc(50% - 133.5px); } }
+/* Fallback reveal: the photo's figure is ~2% larger than the illustration's, so shrink it from the
+   bottom centre and nudge it right (measured on the face) so the two line up exactly */
+.flip-back { transform-origin: 50% 100%; scale: .98; translate: .6% 0; }
