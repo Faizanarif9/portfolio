@@ -875,3 +875,4 @@ canvas[data-gl-sphere] { display: block; }
   .footer-word.wave span { animation: none; }
 }
 .touch-motion .pr-media { filter: brightness(calc(1 - .45 * var(--dim, 0))); }
+.form-status a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }

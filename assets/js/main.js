@@ -389,24 +389,49 @@
     queue();
   });
 
-  /* ---------- Contact form (FormSubmit AJAX) ---------- */
+  /* ---------- Contact form (FormSubmit) ----------
+     Sends in the background (AJAX). If that fails for any reason other than the one-time
+     FormSubmit activation, it falls back to a normal form post so the message still arrives;
+     FormSubmit then sends the visitor back here with ?sent=1. */
   var form = document.querySelector("[data-contact-form]");
   if (form) {
     var status = form.querySelector(".form-status"), sendBtn = form.querySelector(".send-btn");
     var label = sendBtn ? sendBtn.querySelector(".label") : null;
+    var MAIL = "Connect@Faizanarif.in";
+    var setState = function (text, cls, msg) {
+      if (label) label.textContent = text;
+      if (status) { status.className = "form-status " + (cls || ""); status.innerHTML = msg || ""; }
+    };
+    if (/[?&]sent=1/.test(location.search)) {
+      setState("Sent!", "ok", "Thanks! Your message was sent. I’ll get back to you soon.");
+      try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
+    }
+    var nativeSubmit = function () { HTMLFormElement.prototype.submit.call(form); };
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       if (!form.reportValidity()) return;
-      var setState = function (text, cls) { if (label) label.textContent = text; if (status) status.className = "form-status " + (cls || ""); };
-      sendBtn.disabled = true; sendBtn.classList.add("is-loading"); setState("Sending"); if (status) status.textContent = "";
+      sendBtn.disabled = true; sendBtn.classList.add("is-loading"); setState("Sending", "", "");
+      var done = function () { sendBtn.classList.remove("is-loading"); setTimeout(function () { sendBtn.disabled = false; if (label) label.textContent = "Send Message"; }, 2500); };
       fetch(form.getAttribute("data-endpoint"), { method: "POST", headers: { "Accept": "application/json" }, body: new FormData(form) })
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
         .then(function (res) {
-          if (res.ok && String(res.j.success) !== "false") { setState("Sent!", "ok"); if (status) status.textContent = "Thanks! I’ll get back to you soon."; form.reset(); }
-          else { throw new Error("Failed"); }
+          var msg = String((res.j && res.j.message) || "");
+          if (res.ok && String(res.j.success) !== "false") {
+            setState("Sent!", "ok", "Thanks! I’ll get back to you soon."); form.reset(); done();
+          } else if (/activat/i.test(msg)) {
+            if (window.console) console.info("FormSubmit:", msg);
+            setState("Not sent", "err", "The form is being set up. Please email me at <a href=\"mailto:" + MAIL + "\">" + MAIL + "</a>.");
+            done();
+          } else {
+            throw new Error(msg || "Failed");
+          }
         })
-        .catch(function () { setState("Error!", "err"); if (status) status.textContent = "Something went wrong. Please email me directly."; })
-        .finally(function () { sendBtn.classList.remove("is-loading"); setTimeout(function () { sendBtn.disabled = false; if (label) label.textContent = "Send Message"; }, 2500); });
+        .catch(function () {
+          /* background send failed: post the form normally instead */
+          setState("Sending", "", "");
+          try { nativeSubmit(); }
+          catch (e2) { setState("Not sent", "err", "Something went wrong. Please email me at <a href=\"mailto:" + MAIL + "\">" + MAIL + "</a>."); done(); }
+        });
     });
   }
 
