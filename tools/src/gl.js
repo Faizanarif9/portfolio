@@ -294,6 +294,7 @@ uniform sampler2D uTex; uniform vec2 uSize; uniform vec2 uImg; uniform vec2 uMou
 uniform float uHover; uniform float uTime; uniform float uRadius; uniform float uClip; uniform float uDim;
 uniform float uVel; uniform float uDpr; uniform float uViewH; uniform float uReveal;
 varying vec2 vUv;
+${NOISE}
 float sdRound(vec2 p, vec2 b, float r){ vec2 q=abs(p)-b+r; return length(max(q,0.0))+min(max(q.x,q.y),0.0)-r; }
 void main(){
   float sy=uViewH-gl_FragCoord.y/uDpr;
@@ -303,7 +304,16 @@ void main(){
   uv=(uv-0.5)*(1.0-0.06*uHover-0.08*(1.0-uReveal))+0.5;
   vec2 asp=vec2(uSize.x/uSize.y,1.0);
   vec2 dm=(vUv-uMouse)*asp; float dist=length(dm);
-  uv+=normalize(dm+1e-5)*sin(dist*26.0-uTime*5.0)*0.007*uHover*exp(-dist*3.0);
+  /* water: rings spreading out from the cursor */
+  float fall=exp(-dist*1.9);
+  float ring=sin(dist*32.0-uTime*6.0);
+  uv+=normalize(dm+1e-5)*ring*0.016*uHover*fall;
+  /* water: slow flowing warp over the whole image */
+  vec2 flow=vec2(snoise(vUv*2.6+vec2(uTime*0.32,0.0)), snoise(vUv*2.6+vec2(5.2,uTime*0.27)));
+  uv+=flow*0.011*uHover;
+  /* water: gentle wave while scrolling */
+  float sv=min(abs(uVel),60.0)/60.0;
+  uv.x+=sin(vUv.y*12.0+uTime*4.0)*0.007*sv;
   float rs=uSize.x/uSize.y, ri=uImg.x/uImg.y;
   vec2 s = rs<ri ? vec2(rs/ri,1.0) : vec2(1.0,ri/rs);
   vec2 cuv=(uv-0.5)*s+0.5;
@@ -311,6 +321,7 @@ void main(){
   vec4 c=texture2D(uTex,cuv);
   c.r=texture2D(uTex,cuv+vec2(shift,0.0)).r;
   c.b=texture2D(uTex,cuv-vec2(shift,0.0)).b;
+  c.rgb+=vec3(ring*0.035*uHover*fall);   /* light catching the ripple crests */
   c.rgb*=1.0-0.55*uDim;
   vec2 px=(vUv-0.5)*uSize;
   float d=sdRound(px,uSize*0.5,uRadius);
