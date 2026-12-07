@@ -186,7 +186,7 @@ function initSilk(host) {
 const PORTRAIT_FRAG = /* glsl */ `
 precision highp float;
 uniform sampler2D uA; uniform sampler2D uB; uniform vec2 uSize; uniform vec2 uImg; uniform vec2 uMouse;
-uniform float uHover; uniform float uFull; uniform float uTime; uniform vec3 uAccent; uniform vec3 uMapB;
+uniform float uHover; uniform float uFull; uniform float uTime; uniform vec3 uAccent;
 varying vec2 vUv;
 ${NOISE}
 vec2 cover(vec2 uv){
@@ -205,8 +205,7 @@ void main(){
   vec2 uv=cover(vUv);
   vec2 warp=normalize((vUv-uMouse)*asp+1e-5)*0.012*smoothstep(0.12,0.0,abs(edge))*uHover;
   vec4 a=texture2D(uA,uv);
-  /* uMapB = (scale, x offset, y offset): places the back image so its figure sits exactly on the front one */
-  vec4 b=texture2D(uB,(uv-uMapB.yz)/uMapB.x+warp);
+  vec4 b=texture2D(uB,uv+warp);
   vec4 c=mix(a,b,mask);
   float ring=smoothstep(0.018,0.0,abs(edge))*uHover*(1.0-uFull);
   c.rgb+=uAccent*ring*0.9*max(a.a,b.a);
@@ -231,8 +230,6 @@ function initPortrait(host) {
       uImg: { value: new THREE.Vector2(ta.image.naturalWidth, ta.image.naturalHeight) },
       uMouse: { value: new THREE.Vector2(0.5, 0.5) }, uHover: { value: 0 }, uFull: { value: 0 }, uTime: { value: 0 },
       uAccent: { value: new THREE.Color("#85ee00") },
-      /* scale and offset (fractions of the image) that put the back image's figure exactly on the front one */
-      uMapB: { value: new THREE.Vector3(...(host.dataset.backMap || "1,0,0").split(",").map(Number)) },
     };
     scene.add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
       uniforms, transparent: true,
