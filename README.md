@@ -50,7 +50,7 @@ This downloads about 210 files into `assets/media/` and updates every page to us
 
 ## Contact form
 
-The form sends through [FormSubmit](https://formsubmit.co) (free, no account) to `Faizanarif.design@gmail.com`. **The first time someone submits it, FormSubmit emails that address an activation link. Click it once** and messages will arrive from then on. To use another address, search for `formsubmit.co` in `index.html` and replace the email in both places.
+The form sends through [Web3Forms](https://web3forms.com) (free, 250 messages a month) to the inbox the access key was created for. Nothing to activate. If the service is ever down, visitors get a "Send it by email instead" link with their message filled in, addressed to Connect@Faizanarif.in. To change the inbox, create a new access key on web3forms.com and replace the `access_key` value in `index.html` (or `WEB3FORMS_KEY` in the generator).
 
 ## Motion and three.js
 
