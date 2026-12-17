@@ -864,7 +864,6 @@ canvas[data-gl-sphere] { display: block; }
 /* ---------- Touch screens ---------- */
 .touch-motion .pr-media img, .touch-motion .next-media img { transition: none; will-change: transform; transform: scale(1.14); }
 @keyframes fw-wave { 0%, 100% { transform: none; color: inherit; } 6% { transform: translateY(-.14em); color: var(--green); } 14% { transform: none; color: inherit; } }
-.footer-word.wave span { animation: fw-wave 5s var(--ease) calc(var(--i, 0) * .09s) infinite; }
 @media (hover: none) {
   .btn, .send-btn, .social, .pr-media, .xp-card, .logo-card, .svc, .next-link, .flip, .as-tile { transition: transform .35s var(--ease), background .3s, color .3s; -webkit-tap-highlight-color: transparent; }
   .btn:active, .send-btn:active, .social:active { transform: scale(.95); }
@@ -876,3 +875,71 @@ canvas[data-gl-sphere] { display: block; }
 }
 .touch-motion .pr-media { filter: brightness(calc(1 - .45 * var(--dim, 0))); }
 .form-status a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+/* =========================================================
+   FOOTER MOTION v2 — slow, precise, premium
+   ========================================================= */
+.footer-top { border-bottom: 0; }
+.footer-inner { transform: translate3d(0, var(--fp, 0px), 0); will-change: transform; }
+.f-line { display: block; height: 1px; background: var(--w10); transform-origin: 0 50%; }
+.f-line--bottom { margin-bottom: 22px; }
+.footer-word { margin-bottom: 26px; }
+
+/* email: fine underline that draws in, glows green on hover */
+.footer-mail { position: relative; display: inline-block; padding-bottom: 6px; }
+.footer-mail::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: currentColor; opacity: .35;
+  transform: scaleX(0); transform-origin: 0 50%; transition: transform 1.3s var(--ease) .7s, opacity .4s, background-color .4s; }
+.footer.f-in .footer-mail::after { transform: scaleX(1); }
+.footer-mail:hover::after { opacity: 1; background: var(--green); transition-delay: 0s; }
+
+/* "Faizan": letters rise from a mask, then a soft glint travels across them */
+.fw-l { display: inline-block; overflow: hidden; padding: .04em .01em .1em; margin: -.04em -.01em -.1em; vertical-align: top; transition: transform .7s var(--ease); }
+/* one band of light travels across the whole word: each letter paints its slice of a word-wide gradient.
+   --ww = word width, --lx = the letter's offset in the word (set by main.js), --gp = sweep progress */
+@property --gp { syntax: "<number>"; inherits: true; initial-value: -1; }
+.footer-word { animation: fw-sweep 8s cubic-bezier(.45, 0, .2, 1) 2.6s infinite; }
+@keyframes fw-sweep { 0% { --gp: -0.45; } 28%, 100% { --gp: 1.45; } }
+.fw-c { display: inline-block; color: transparent; -webkit-text-fill-color: transparent;
+  background-color: #fff; background-repeat: no-repeat;
+  background-image: linear-gradient(100deg, rgba(255,255,255,0) 0%, #eefcdf 32%, #a6f53a 47%, #85ee00 50%, #a6f53a 53%, #eefcdf 68%, rgba(255,255,255,0) 100%);
+  background-size: calc(var(--ww, 1000px) * .42) 100%;
+  background-position: calc(var(--gp) * var(--ww, 1000px) - var(--lx, 0px) - var(--ww, 1000px) * .21) 0;
+  -webkit-background-clip: text; background-clip: text; }
+.fw-l.hot .fw-c { background-size: 100% 100%; background-position: 0 0; background-image: linear-gradient(180deg, #fff 18%, #c6ff7a 62%, #85ee00 100%); filter: drop-shadow(0 0 18px rgba(133, 238, 0, .18)); }
+
+/* clock: each digit rolls in like a watch dial */
+.footer-time .dg { display: inline-block; min-width: .58em; text-align: center; }
+.footer-time .dg.sep { min-width: 0; }
+.footer-time { white-space: nowrap; }
+.footer-time .dg.roll { animation: dg-roll .55s var(--ease); }
+@keyframes dg-roll { from { transform: translateY(-65%); opacity: 0; filter: blur(2px); } to { transform: none; opacity: 1; filter: none; } }
+
+/* back to top: ring fills with page progress, arrow loops up on hover */
+.f-top { display: inline-flex; align-items: center; gap: 12px; }
+.f-ring { position: relative; width: 40px; height: 40px; display: grid; place-items: center; overflow: hidden; border-radius: 50%; }
+.f-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.f-ring circle { fill: none; stroke-width: 1.2; }
+.f-ring-bg { stroke: var(--w20); }
+.f-ring-fg { stroke: var(--green); stroke-dasharray: 100; stroke-dashoffset: var(--sp, 100); stroke-linecap: round; transition: stroke-dashoffset .2s linear; }
+.f-ring i { font-size: 15px; }
+.f-top:hover .f-ring i { animation: ft-up .7s var(--ease); }
+@keyframes ft-up { 0% { transform: none; } 45% { transform: translateY(-160%); } 46% { transform: translateY(160%); } 100% { transform: none; } }
+
+/* entrance (only with JS and full motion) */
+@media (prefers-reduced-motion: no-preference) {
+  .js .footer .f-line { transform: scaleX(0); transition: transform 1.8s var(--ease) .15s; }
+  .js .footer .f-line--bottom { transition-delay: .45s; }
+  .js .footer.f-in .f-line { transform: scaleX(1); }
+  .js .footer .fx { opacity: 0; transform: translateY(22px); transition: opacity 1s var(--ease) var(--fd, 0s), transform 1.2s var(--ease) var(--fd, 0s); }
+  .js .footer.f-in .fx { opacity: 1; transform: none; }
+  .js .footer .footer-sphere { opacity: 0; transform: scale(.82); transition: opacity 2s var(--ease) .3s, transform 2.4s var(--ease) .3s; }
+  .js .footer.f-in .footer-sphere { opacity: 1; transform: none; }
+  .js .footer .fw-c { transform: translateY(112%); transition: transform 1.5s cubic-bezier(.16, 1, .3, 1) calc(var(--i, 0) * .075s); }
+  .js .footer-word.in .fw-c { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .footer-word { animation: none; }
+  .fw-c { background: none; color: #fff; -webkit-text-fill-color: #fff; }
+  .footer-inner { transform: none; }
+  .footer-mail::after { transform: scaleX(1); }
+}
