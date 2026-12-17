@@ -317,10 +317,6 @@
       window.addEventListener("scroll", kick, { passive: true });
       kick();
     }
-    document.querySelectorAll(".footer-word").forEach(function (w) {
-      Array.prototype.forEach.call(w.querySelectorAll("span"), function (l, i) { l.style.setProperty("--i", i); });
-      watch(w, function () { w.classList.add("wave"); }, 0.3);
-    });
   }
 
   /* ---------- Magnetic buttons ---------- */
@@ -335,27 +331,79 @@
     });
   }
 
-  /* ---------- Footer word: letters lift toward the cursor ---------- */
+  /* ---------- Footer word: letters lift gently toward the cursor ---------- */
   document.querySelectorAll(".footer-word").forEach(function (w) {
-    var letters = Array.prototype.slice.call(w.querySelectorAll("span"));
+    var letters = Array.prototype.slice.call(w.querySelectorAll(".fw-l"));
     if (!letters.length || reduceMotion || !finePointer) return;
     w.addEventListener("pointermove", function (e) {
       letters.forEach(function (l) {
         var r = l.getBoundingClientRect(), d = Math.abs(e.clientX - (r.left + r.width / 2));
-        var k = clamp(1 - d / 260, 0, 1);
-        l.style.transform = "translateY(" + (-k * 0.12).toFixed(3) + "em)";
-        l.style.color = k > 0.55 ? "var(--green)" : "";
+        var k = clamp(1 - d / 300, 0, 1); k = k * k * (3 - 2 * k);
+        l.style.transform = "translateY(" + (-k * 0.08).toFixed(3) + "em)";
+        l.classList.toggle("hot", k > 0.82);
       });
     });
-    w.addEventListener("pointerleave", function () { letters.forEach(function (l) { l.style.transform = ""; l.style.color = ""; }); });
+    w.addEventListener("pointerleave", function () { letters.forEach(function (l) { l.style.transform = ""; l.classList.remove("hot"); }); });
+  });
+
+  /* ---------- Footer: reveal, slower-moving layer, scroll ring ---------- */
+  document.querySelectorAll("[data-footer]").forEach(function (ft) {
+    var inner = ft.querySelector(".footer-inner"), word = ft.querySelector(".footer-word"), ring = ft.querySelector(".f-ring-fg");
+    /* word width and each letter's position, for the single travelling glint */
+    var measure = function () {
+      if (!word) return;
+      var ls = word.querySelectorAll(".fw-l"), x0 = word.getBoundingClientRect().left;
+      if (!ls.length) return;
+      var last = ls[ls.length - 1].getBoundingClientRect();
+      word.style.setProperty("--ww", (last.right - x0).toFixed(1) + "px");
+      Array.prototype.forEach.call(ls, function (l) { l.firstElementChild.style.setProperty("--lx", (l.getBoundingClientRect().left - x0).toFixed(1) + "px"); });
+    };
+    measure(); window.addEventListener("resize", measure);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
+    if (reduceMotion) { ft.classList.add("f-in"); if (word) word.classList.add("in"); return; }
+    watch(ft, function () { ft.classList.add("f-in"); }, 0.08);
+    if (word) watch(word, function () { word.classList.add("in"); }, 0.35);
+    var queued = false;
+    var update = function () {
+      queued = false;
+      var vh = window.innerHeight, r = ft.getBoundingClientRect();
+      if (r.top < vh && r.bottom > 0) {
+        /* 0 when the footer's top meets the screen bottom, 1 once it has risen 70% of the screen */
+        var p = clamp((vh - r.top) / (vh * 0.7), 0, 1), e = 1 - Math.pow(1 - p, 3);
+        inner.style.setProperty("--fp", ((1 - e) * -Math.min(140, vh * 0.16)).toFixed(1) + "px");
+      }
+      if (ring) {
+        var max = document.documentElement.scrollHeight - vh;
+        ring.style.setProperty("--sp", (100 - clamp(window.scrollY / Math.max(1, max), 0, 1) * 100).toFixed(1));
+      }
+    };
+    var queue = function () { if (!queued) { queued = true; requestAnimationFrame(update); } };
+    if (lenis) lenis.on("scroll", queue);
+    window.addEventListener("scroll", queue, { passive: true });
+    window.addEventListener("resize", queue);
+    update();
   });
 
   /* ---------- Footer clock (India time) ---------- */
   var clock = document.querySelector("[data-clock]");
   if (clock) {
+    var digits = [];
     var tick = function () {
-      try { clock.textContent = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(new Date()); }
-      catch (e) { clock.textContent = new Date().toLocaleTimeString(); }
+      var t;
+      try { t = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(new Date()); }
+      catch (e) { t = new Date().toLocaleTimeString(); }
+      if (digits.length !== t.length) {
+        clock.textContent = ""; digits = [];
+        for (var i = 0; i < t.length; i++) { var s = document.createElement("span"); s.className = /\d/.test(t[i]) ? "dg" : "dg sep"; clock.appendChild(s); digits.push(s); }
+        clock.setAttribute("aria-label", t);
+      }
+      for (var k = 0; k < t.length; k++) {
+        if (digits[k].textContent !== t[k]) {
+          var first = digits[k].textContent === "";
+          digits[k].textContent = t[k];
+          if (!first && !reduceMotion) { digits[k].classList.remove("roll"); void digits[k].offsetWidth; digits[k].classList.add("roll"); }
+        }
+      }
     };
     tick(); setInterval(tick, 1000);
   }
