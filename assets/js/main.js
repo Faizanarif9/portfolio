@@ -346,65 +346,35 @@
     w.addEventListener("pointerleave", function () { letters.forEach(function (l) { l.style.transform = ""; l.classList.remove("hot"); }); });
   });
 
-  /* ---------- Statement panel: quote reveals while the UI card separates into its layers ---------- */
-  document.querySelectorAll("[data-mx]").forEach(function (mx) {
-    var card = mx.querySelector(".mx-card"), stack = mx.querySelector(".mx-stack"), sticky = mx.querySelector(".mx-sticky");
-    var words = Array.prototype.slice.call(mx.querySelectorAll(".mw")), groups = Array.prototype.slice.call(mx.querySelectorAll(".mg"));
-    var smooth = function (t) { return t * t * (3 - 2 * t); };
-    var apply = function (p) {
-      /* words are all lit by 80% of the way through, the rest is a hold on the finished state */
-      var n = Math.round(clamp(p / 0.8, 0, 1) * words.length), stage = 0;
+  /* ---------- Manifesto quote: words light up as you scroll past ---------- */
+  document.querySelectorAll("[data-manifesto]").forEach(function (mf) {
+    var words = Array.prototype.slice.call(mf.querySelectorAll(".mw")), hl = mf.querySelector(".mf-hl");
+    var mark = mf.querySelector(".mf-mark"), quote = mf.querySelector(".mf-quote");
+    var light = function (n) {
       words.forEach(function (w, i) { w.classList.toggle("lit", i < n); });
-      groups.forEach(function (g) {
-        var ws = g.querySelectorAll(".mw"), on = ws[ws.length - 1].classList.contains("lit");
-        g.classList.toggle("lit", on);
-        if (on && +g.getAttribute("data-stage")) stage = Math.max(stage, +g.getAttribute("data-stage"));
-      });
-      card.setAttribute("data-stage", stage);
-      var e = smooth(clamp((p - 0.04) / 0.78, 0, 1));
-      var gmax = parseFloat(getComputedStyle(stack).getPropertyValue("--gmax")) || 92;
-      stack.style.setProperty("--gap", (14 + e * gmax).toFixed(1) + "px");
-      card.classList.toggle("split", e > 0.3);
-      card.style.setProperty("--glow", e.toFixed(3));
-      card.classList.toggle("done", n >= words.length);
+      if (hl) hl.classList.toggle("lit", n >= words.length);
+      if (n >= words.length) mf.classList.add("done");
     };
-    if (reduceMotion) { apply(1); card.setAttribute("data-stage", 3); return; }
+    if (reduceMotion) { light(words.length); return; }
     var queued = false;
     var update = function () {
       queued = false;
-      var vh = window.innerHeight, r = mx.getBoundingClientRect(), p;
-      if (getComputedStyle(sticky).position === "sticky") {
-        p = clamp(-r.top / Math.max(1, r.height - vh), 0, 1);          /* pinned: progress through the tall wrapper */
-      } else {
-        var c = card.getBoundingClientRect();                            /* not pinned: progress as the card crosses the screen */
-        p = clamp((vh * 0.85 - c.top) / Math.max(1, c.height * 0.95), 0, 1);
+      var vh = window.innerHeight, r = quote.getBoundingClientRect(), m = mf.getBoundingClientRect();
+      /* starts when the quote's top is 82% down the screen, complete when its bottom reaches 55% */
+      var start = vh * 0.82, end = vh * 0.55;
+      var p = clamp((start - r.top) / Math.max(1, (start - end) + r.height), 0, 1);
+      light(Math.round(p * words.length));
+      if (mark && m.bottom > 0 && m.top < vh) {
+        var q = clamp((vh - m.top) / (vh + m.height), 0, 1) - 0.5;
+        mark.style.setProperty("--mfy", (q * -90).toFixed(1) + "px");
+        mark.style.setProperty("--mfr", (q * -8).toFixed(2) + "deg");
       }
-      apply(p);
     };
     var queue = function () { if (!queued) { queued = true; requestAnimationFrame(update); } };
     if (lenis) lenis.on("scroll", queue);
     window.addEventListener("scroll", queue, { passive: true });
     window.addEventListener("resize", queue);
     update();
-
-    /* desktop: the stack tilts toward the cursor, and a soft spotlight follows it */
-    if (finePointer) {
-      var tx = 0, ty = 0, cx = 0, cy = 0, raf = 0;
-      var loop = function () {
-        cx += (tx - cx) * 0.08; cy += (ty - cy) * 0.08;
-        stack.style.setProperty("--rx", (56 - cy * 9).toFixed(2) + "deg");
-        stack.style.setProperty("--rz", (-38 + cx * 12).toFixed(2) + "deg");
-        raf = Math.abs(tx - cx) + Math.abs(ty - cy) > 0.002 ? requestAnimationFrame(loop) : 0;
-      };
-      card.addEventListener("pointermove", function (e) {
-        var b = card.getBoundingClientRect();
-        tx = (e.clientX - b.left) / b.width - 0.5; ty = (e.clientY - b.top) / b.height - 0.5;
-        card.style.setProperty("--sx", ((e.clientX - b.left) / b.width * 100).toFixed(1) + "%");
-        card.style.setProperty("--sy", ((e.clientY - b.top) / b.height * 100).toFixed(1) + "%");
-        if (!raf) raf = requestAnimationFrame(loop);
-      });
-      card.addEventListener("pointerleave", function () { tx = 0; ty = 0; if (!raf) raf = requestAnimationFrame(loop); });
-    }
   });
 
   /* ---------- Footer: reveal, slower-moving layer, scroll ring ---------- */
