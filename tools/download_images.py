@@ -36,14 +36,32 @@ def page_files():
                 yield os.path.join(dp, f)
 
 
+MAX_BYTES = 95 * 1024 * 1024  # GitHub refuses files over 100 MB; bigger ones stay on Framer
+
+
+def scale_of(url):
+    """The ?scale-down-to= size a page asks for; None means the original (largest) file."""
+    m = re.search(r"scale-down-to=(\d+)", url)
+    return int(m.group(1)) if m else None
+
+
 def download(url, dest):
     if os.path.exists(dest) and os.path.getsize(dest) > 0:
         return True
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (portfolio asset backup)"})
     for attempt in range(3):
         try:
-            with urllib.request.urlopen(req, timeout=60) as r, open(dest, "wb") as out:
-                out.write(r.read())
+            with urllib.request.urlopen(req, timeout=120) as r:
+                size = int(r.headers.get("Content-Length") or 0)
+                if size > MAX_BYTES:
+                    print(f"   skipped: {size // (1024 * 1024)} MB is too big for GitHub, keeping the Framer link")
+                    return False
+                data = r.read()
+            if len(data) > MAX_BYTES:
+                print("   skipped: too big for GitHub, keeping the Framer link")
+                return False
+            with open(dest, "wb") as out:
+                out.write(data)
             return True
         except Exception as e:  # noqa: BLE001
             print(f"   retry {attempt + 1}: {e}")
@@ -59,7 +77,10 @@ def main():
     for p in files:
         with open(p, encoding="utf-8") as fh:
             for m in PATTERN.finditer(fh.read()):
-                urls.setdefault(m.group(1), m.group(0))
+                # the same picture is used at several sizes: keep the largest one any page asks for
+                name, url, old = m.group(1), m.group(0), urls.get(m.group(1))
+                if old is None or (scale_of(old) is not None and (scale_of(url) is None or scale_of(url) > scale_of(old))):
+                    urls[name] = url
     print(f"Found {len(urls)} files on framerusercontent.com in {len(files)} pages")
 
     failed = []

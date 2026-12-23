@@ -97,9 +97,16 @@
         } else if (child.nodeType === 1 && !child.classList.contains("wm")) { walk(child); }
       });
     };
-    if (!el.getAttribute("aria-label")) el.setAttribute("aria-label", (el.innerText || el.textContent).replace(/\s+/g, " ").trim());
+    /* Accessibility: word-split text stays readable as-is (each word is a normal inline span). Letter-split text
+       is hidden from screen readers and replaced by one readable copy: an aria-label where the element may carry one
+       (headings, links, buttons), otherwise a visually hidden span. */
+    var full = (el.innerText || el.textContent).replace(/\s+/g, " ").trim();
     walk(el);
-    el.querySelectorAll(".wm").forEach(function (m) { m.setAttribute("aria-hidden", "true"); });
+    if (mode === "chars") {
+      el.querySelectorAll(".wm").forEach(function (m) { m.setAttribute("aria-hidden", "true"); });
+      if (/^(H[1-6]|A|BUTTON)$/.test(el.tagName)) { if (!el.getAttribute("aria-label")) el.setAttribute("aria-label", full); }
+      else { var sr = document.createElement("span"); sr.className = "sr-only"; sr.textContent = full; el.appendChild(sr); }
+    }
     return tokens;
   };
   document.querySelectorAll("[data-split]").forEach(function (el) {
