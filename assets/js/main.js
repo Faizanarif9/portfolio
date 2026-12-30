@@ -120,6 +120,89 @@
     if (el.getAttribute("data-on") === "load") ready.then(play); else watch(el, play, 0.25);
   });
 
+  /* ---------- Touch screens: motion that follows the scroll ----------
+     On phones and tablets one-off fades feel static, so cards, headings and images are tied to the
+     scroll position instead: they rise and scale in with the finger and ease back on the way up.
+     Only transforms, opacity and clip-path change (smooth on iPhone). Desktop is untouched. */
+  var touchFx = !finePointer && !reduceMotion;
+  if (touchFx) {
+    html.classList.add("touch-fx");
+    var mItems = [];
+    var mark = function (sel, kind) {
+      document.querySelectorAll(sel).forEach(function (el, i) {
+        if (el.__mfx) return;
+        el.__mfx = kind; el.removeAttribute("data-appear"); el.classList.remove("rv");
+        el.classList.add("m-" + kind);
+        mItems.push({ el: el, kind: kind, i: i });
+      });
+    };
+    mark(".xp-card, .svc, .r-rows li, .r-tools, .faq-item, .form-row, .resume-card, .as-tile, .next-link, .qr-card, .qr-stat, .qr-persona, .qr-panel, .cta, .mf-quote, .mf-cite, .quote-box", "card");
+    mark(".logo-card", "card");
+    mark(".step", "step");
+    mark(".pr-media", "wipe");
+    mark("main h2:not(.sr-only):not(.cta-title), .svc-title, .mf-eyebrow", "head");
+    /* logos sit two to a row: offset the right-hand one so they ripple in */
+    mItems.forEach(function (it) { if (it.el.classList.contains("logo-card")) it.lag = (it.i % 2) * 0.18; });
+
+    var active = new Set();
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { if (e.isIntersecting) active.add(e.target.__mit); else active.delete(e.target.__mit); });
+      kick();
+    }, { rootMargin: "25% 0px 25% 0px" });
+    mItems.forEach(function (it) { it.el.__mit = it; io.observe(it.el); });
+
+    var mQueued = false;
+    var run = function () {
+      mQueued = false;
+      var vh = window.innerHeight;
+      active.forEach(function (it) {
+        var r = it.el.getBoundingClientRect();
+        if (it.kind === "head") {
+          /* -1 when the heading is at the bottom of the screen, +1 at the top */
+          var c = clamp(1 - 2 * ((r.top + r.height / 2) / vh), -1.2, 1.2);
+          it.el.style.setProperty("--c", c.toFixed(3));
+          return;
+        }
+        /* 0 when its top touches the screen bottom, 1 once it has risen 38% of the screen */
+        var p = clamp((vh - r.top) / (vh * 0.38) - (it.lag || 0), 0, 1);
+        p = 1 - Math.pow(1 - p, 2.2);
+        it.el.style.setProperty("--p", p.toFixed(3));
+        if (it.kind === "step") { var mid = r.top + r.height * 0.5; it.el.classList.toggle("m-on", mid < vh * 0.66 && mid > vh * 0.1); }
+      });
+    };
+    var kick = function () { if (!mQueued) { mQueued = true; requestAnimationFrame(run); } };
+    if (lenis) lenis.on("scroll", kick);
+    window.addEventListener("scroll", kick, { passive: true });
+    window.addEventListener("resize", kick);
+    kick();
+
+    /* count-up numbers (e.g. "130+") */
+    document.querySelectorAll(".pr-num").forEach(function (el) {
+      var m = el.textContent.match(/^(\d+)(.*)$/); if (!m) return;
+      var to = +m[1], tail = m[2]; el.textContent = "0" + tail;
+      watch(el, function () {
+        var t0 = performance.now();
+        var step = function (now) {
+          var k = clamp((now - t0) / 1400, 0, 1); k = 1 - Math.pow(1 - k, 3);
+          el.textContent = Math.round(to * k) + tail;
+          if (k < 1) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }, 0.6);
+    });
+
+    /* tap ripple on buttons */
+    document.addEventListener("pointerdown", function (e) {
+      var b = e.target.closest && e.target.closest(".btn, .send-btn, .nav-menu-btn");
+      if (!b) return;
+      var r = b.getBoundingClientRect(), s = Math.max(r.width, r.height) * 2.2, d = document.createElement("span");
+      d.className = "m-ripple";
+      d.style.cssText = "width:" + s + "px;height:" + s + "px;left:" + (e.clientX - r.left - s / 2) + "px;top:" + (e.clientY - r.top - s / 2) + "px";
+      b.appendChild(d);
+      setTimeout(function () { d.remove(); }, 750);
+    }, { passive: true });
+  }
+
   /* ---------- Appear effects ---------- */
   document.querySelectorAll("[data-appear]").forEach(function (el) {
     el.style.setProperty("--adur", num(el, "data-dur", 0.6) + "s");
@@ -135,7 +218,7 @@
 
   /* ---------- Generic scroll reveals (inner pages too) ---------- */
   var autoRv = ".cs-sec, .nr-img, .nr-trio img, .nr-full, .qr-hero-img, .qr-card, .qr-stat, .qr-bigstat, .qr-panel, .qr-persona, .qr-journey, .qr-scroll, .qr-board, .qr-wire, .qr-swatch, .qr-banner, .qr-rules, .qr-types, .qr-checks, .qr-next, .qr-meta, .nr-c1, .nr-c2, .nr-two > div, .as-tile, .r-rows li, .faq-item, .next-link";
-  document.querySelectorAll(autoRv).forEach(function (el) { if (!el.classList.contains("rv")) el.classList.add("rv"); });
+  document.querySelectorAll(autoRv).forEach(function (el) { if (!el.classList.contains("rv") && !el.__mfx) el.classList.add("rv"); });
   document.querySelectorAll(".rv").forEach(function (el) {
     if (reduceMotion) { el.classList.add("in"); return; }
     var sib = el.parentElement ? Array.prototype.indexOf.call(el.parentElement.children, el) : 0;
